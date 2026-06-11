@@ -262,7 +262,7 @@ async function loadHistory(days) {
   renderHistory();
   if (histData.length >= 2) {
     const delta = (histData[histData.length-1].water_cold - histData[0].water_cold).toFixed(3);
-    document.getElementById('delta-val').textContent = '+' + delta;
+    document.getElementById('delta-val').textContent = (parseFloat(delta) >= 0 ? '+' : '') + delta;
     document.getElementById('delta-box').style.display = '';
   }
 }
