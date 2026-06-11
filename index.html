@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0ea5e9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Счётчики">
+<link rel="manifest" href="/manifest.json">
+<title>Новогор — Счётчики</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  :root {
+    --bg:       #0f172a;
+    --card:     #1e293b;
+    --border:   #334155;
+    --blue:     #38bdf8;
+    --blue2:    #0ea5e9;
+    --text:     #f1f5f9;
+    --muted:    #64748b;
+    --green:    #4ade80;
+    --red:      #f87171;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  /* ── Шапка ── */
+  .header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 18px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 10;
+  }
+  .header-left { display: flex; align-items: center; gap: 10px; }
+  .header-icon { font-size: 24px; }
+  .header-title { font-size: 16px; font-weight: 800; }
+  .header-sub   { font-size: 11px; color: var(--muted); }
+
+  .pill {
+    display: flex; align-items: center; gap: 5px;
+    padding: 4px 11px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    background: #0f2d1a; border: 1px solid #16a34a; color: var(--green);
+  }
+  .pill.offline { background: #2d0f0f; border-color: #dc2626; color: var(--red); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  /* ── Контент ── */
+  .content { padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* ── Большая карточка ── */
+  .hero-card {
+    background: linear-gradient(135deg, #1e293b, #0f2840);
+    border-radius: 20px; padding: 24px;
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  }
+  .hero-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .hero-row   { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .hero-value { font-size: 56px; font-weight: 900; color: var(--blue); line-height: 1; }
+  .hero-unit  { font-size: 18px; color: var(--muted); margin-bottom: 6px; }
+  .hero-time  { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .delta-mini {
+    background: var(--bg); border-radius: 12px; padding: 12px 16px; text-align: center; min-width: 110px;
+  }
+  .delta-mini-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .delta-mini-val   { font-size: 22px; font-weight: 800; color: var(--green); }
+  .delta-mini-sub   { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Кнопка обновления ── */
+  .btn-refresh {
+    background: var(--blue2); border: none; border-radius: 14px;
+    padding: 15px; width: 100%; color: #fff; font-size: 16px; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 4px 14px rgba(14,165,233,.35);
+    transition: opacity .2s, transform .1s; -webkit-appearance: none;
+  }
+  .btn-refresh:active { transform: scale(.97); opacity: .85; }
+  .btn-refresh:disabled { opacity: .5; }
+
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,.3); border-top-color: #fff;
+    border-radius: 50%; animation: spin .7s linear infinite; display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── График ── */
+  .chart-card {
+    background: var(--card); border-radius: 20px; padding: 18px;
+    border: 1px solid var(--border);
+  }
+  .chart-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .chart-title { font-size: 14px; font-weight: 700; }
+  .tabs { display: flex; gap: 5px; }
+  .tab-btn {
+    padding: 4px 12px; border-radius: 16px; font-size: 11px; font-weight: 700;
+    background: var(--bg); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    transition: all .15s;
+  }
+  .tab-btn.active { background: var(--blue2); border-color: var(--blue2); color: #fff; }
+  canvas { width: 100% !important; }
+
+  /* ── История ── */
+  .history-card {
+    background: var(--card); border-radius: 20px; padding: 18px;
+    border: 1px solid var(--border);
+  }
+  .history-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+  .hist-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid #1e293b;
+  }
+  .hist-row:last-child { border-bottom: none; }
+  .hist-dt  { font-size: 12px; color: var(--muted); }
+  .hist-val { font-size: 17px; font-weight: 800; color: var(--blue); }
+  .hist-delta { font-size: 12px; font-weight: 700; min-width: 56px; text-align: right; }
+
+  /* ── Установка PWA (баннер) ── */
+  .install-banner {
+    background: #0c2d4e; border: 1px solid #1d4ed8;
+    border-radius: 16px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .install-icon { font-size: 28px; }
+  .install-text { flex: 1; font-size: 12px; color: #93c5fd; line-height: 1.5; }
+  .install-text strong { color: var(--text); }
+</style>
+</head>
+<body>
+
+<!-- Шапка -->
+<div class="header">
+  <div class="header-left">
+    <div class="header-icon">💧</div>
+    <div>
+      <div class="header-title">Новогор</div>
+      <div class="header-sub">Счётчик холодной воды</div>
+    </div>
+  </div>
+  <div class="pill offline" id="pill">
+    <div class="dot"></div>
+    <span id="pill-text">—</span>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- Баннер установки (показывается один раз) -->
+  <div class="install-banner" id="install-banner" style="display:none">
+    <div class="install-icon">📲</div>
+    <div class="install-text">
+      <strong>Установить как приложение</strong><br>
+      Нажмите ⋮ в Chrome → «Добавить на гл. экран»
+    </div>
+  </div>
+
+  <!-- Главная карточка -->
+  <div class="hero-card">
+    <div class="hero-label">Холодная вода / Cold Water</div>
+    <div class="hero-row">
+      <div>
+        <span class="hero-value" id="val">—</span>
+        <span class="hero-unit"> м³</span>
+      </div>
+      <div class="delta-mini" id="delta-box" style="display:none">
+        <div class="delta-mini-label">За 30 дней</div>
+        <div class="delta-mini-val" id="delta-val">—</div>
+        <div class="delta-mini-sub">м³</div>
+      </div>
+    </div>
+    <div class="hero-time" id="val-time">Нажмите «Обновить»</div>
+  </div>
+
+  <!-- Кнопка -->
+  <button class="btn-refresh" id="btn" onclick="loadAll()">
+    <div class="spinner" id="spinner"></div>
+    <span id="btn-txt">🔄&nbsp; Обновить</span>
+  </button>
+
+  <!-- График -->
+  <div class="chart-card">
+    <div class="chart-top">
+      <div class="chart-title">График</div>
+      <div class="tabs">
+        <button class="tab-btn" onclick="switchPeriod(7,this)">7 дн</button>
+        <button class="tab-btn active" onclick="switchPeriod(30,this)">30 дн</button>
+      </div>
+    </div>
+    <canvas id="chart" height="140"></canvas>
+  </div>
+
+  <!-- История -->
+  <div class="history-card">
+    <div class="history-title">История</div>
+    <div id="history-list">
+      <div style="color:var(--muted);font-size:13px;text-align:center;padding:20px">
+        Нажмите «Обновить»
+      </div>
+    </div>
+  </div>
+
+</div><!-- /content -->
+
+<script>
+const API = '';  // пустая строка = тот же сервер (относительный путь)
+let period = 30;
+let histData = [];
+
+// Показать баннер установки если не PWA
+if (!window.matchMedia('(display-mode: standalone)').matches) {
+  document.getElementById('install-banner').style.display = 'flex';
+}
+
+function busy(on) {
+  document.getElementById('spinner').style.display = on ? 'block' : 'none';
+  document.getElementById('btn-txt').textContent    = on ? 'Загрузка...' : '🔄  Обновить';
+  document.getElementById('btn').disabled           = on;
+}
+
+async function loadAll() {
+  busy(true);
+  try { await Promise.all([loadLatest(), loadHistory(period)]); }
+  catch(e) { setOffline(); }
+  finally { busy(false); }
+}
+
+async function loadLatest() {
+  const r = await fetch(`${API}/api/latest`);
+  const j = await r.json();
+  const d = j.data;
+  if (!d) return;
+  document.getElementById('val').textContent      = d.water_cold != null ? d.water_cold.toFixed(3) : '—';
+  document.getElementById('val-time').textContent = '🕐 ' + fmt(d.timestamp);
+  const pill = document.getElementById('pill');
+  pill.className = 'pill';
+  document.getElementById('pill-text').textContent = fmt(d.timestamp);
+}
+
+function setOffline() {
+  const pill = document.getElementById('pill');
+  pill.className = 'pill offline';
+  document.getElementById('pill-text').textContent = 'Нет связи';
+}
+
+async function loadHistory(days) {
+  const r = await fetch(`${API}/api/history?days=${days}`);
+  const j = await r.json();
+  histData = (j.data || []).filter(x => x.water_cold != null);
+  drawChart();
+  renderHistory();
+  if (histData.length >= 2) {
+    const delta = (histData[histData.length-1].water_cold - histData[0].water_cold).toFixed(3);
+    document.getElementById('delta-val').textContent = '+' + delta;
+    document.getElementById('delta-box').style.display = '';
+  }
+}
+
+function switchPeriod(days, el) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  period = days;
+  loadHistory(days);
+}
+
+function drawChart() {
+  const canvas = document.getElementById('chart');
+  if (histData.length < 2) return;
+  const step   = Math.max(1, Math.floor(histData.length / 24));
+  const pts    = histData.filter((_,i) => i % step === 0).slice(-24);
+  const values = pts.map(p => p.water_cold);
+  const labels = pts.map(p => fmtDate(p.timestamp));
+
+  canvas.width  = canvas.offsetWidth || 360;
+  canvas.height = 140;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = 140;
+  const p = {l:44, r:10, t:12, b:28};
+  const min = Math.min(...values), max = Math.max(...values), range = max-min||1;
+  const cx = i => p.l + (i/(pts.length-1))*(W-p.l-p.r);
+  const cy = v => p.t + (1-(v-min)/range)*(H-p.t-p.b);
+
+  ctx.clearRect(0,0,W,H);
+
+  // Сетка
+  [0,.5,1].forEach(t => {
+    const yy = p.t + t*(H-p.t-p.b);
+    ctx.strokeStyle='#334155'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(p.l,yy); ctx.lineTo(W-p.r,yy); ctx.stroke();
+    ctx.fillStyle='#64748b'; ctx.font='10px sans-serif'; ctx.textAlign='right';
+    ctx.fillText((max-t*range).toFixed(1), p.l-4, yy+3);
+  });
+
+  // Заливка
+  const g = ctx.createLinearGradient(0,p.t,0,H-p.b);
+  g.addColorStop(0,'#38bdf840'); g.addColorStop(1,'#38bdf800');
+  ctx.beginPath(); ctx.moveTo(cx(0),cy(values[0]));
+  values.slice(1).forEach((v,i)=>ctx.lineTo(cx(i+1),cy(v)));
+  ctx.lineTo(cx(values.length-1),H-p.b); ctx.lineTo(cx(0),H-p.b);
+  ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+
+  // Линия
+  ctx.beginPath(); ctx.moveTo(cx(0),cy(values[0]));
+  values.slice(1).forEach((v,i)=>ctx.lineTo(cx(i+1),cy(v)));
+  ctx.strokeStyle='#38bdf8'; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.stroke();
+
+  // Точки
+  values.forEach((v,i)=>{
+    ctx.beginPath(); ctx.arc(cx(i),cy(v),3,0,Math.PI*2);
+    ctx.fillStyle='#38bdf8'; ctx.fill();
+  });
+
+  // Подписи X
+  ctx.fillStyle='#64748b'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+  const ls = Math.max(1,Math.floor(labels.length/5));
+  labels.forEach((l,i)=>{ if(i%ls===0||i===labels.length-1) ctx.fillText(l,cx(i),H-6); });
+}
+
+function renderHistory() {
+  const el = document.getElementById('history-list');
+  if (!histData.length) { el.innerHTML='<div style="color:var(--muted);text-align:center;padding:16px">Нет данных</div>'; return; }
+  const rows = [...histData].reverse().slice(0,30);
+  el.innerHTML = rows.map((r,i) => {
+    const prev  = rows[i+1];
+    const delta = prev ? (r.water_cold - prev.water_cold) : null;
+    const dHtml = delta !== null
+      ? `<span class="hist-delta" style="color:${delta>=0?'var(--green)':'var(--red)'}">${delta>=0?'+':''}${delta.toFixed(3)}</span>`
+      : `<span class="hist-delta" style="color:var(--muted)">—</span>`;
+    return `<div class="hist-row">
+      <div><div class="hist-val">${r.water_cold.toFixed(3)}</div><div class="hist-dt">${fmt(r.timestamp)}</div></div>
+      ${dHtml}
+    </div>`;
+  }).join('');
+}
+
+function fmt(ts) {
+  if (!ts) return '—';
+  return new Date(ts).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+function fmtDate(ts) {
+  const d = new Date(ts);
+  return `${d.getDate()}.${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+
+// Регистрация Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}
+
+// Автозагрузка
+loadAll();
+</script>
+</body>
+</html>
